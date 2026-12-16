@@ -1,0 +1,29 @@
+#!/bin/sh /etc/rc.common
+# clixon_backend with the clixon-uci plugin, and native RESTCONF.
+#
+# The backend always starts in init mode: running is loaded from UCI at
+# every start, and clixon keeps no configuration of its own.
+
+START=95
+STOP=05
+
+USE_PROCD=1
+
+CONFIGFILE=/etc/clixon/clixon.xml
+
+start_service() {
+	procd_open_instance backend
+	procd_set_param command /usr/sbin/clixon_backend -F -f "$CONFIGFILE" -s init -l s
+	procd_set_param file "$CONFIGFILE"
+	procd_set_param respawn
+	procd_close_instance
+
+	# Native RESTCONF, configured by the <restconf> section of clixon.xml.
+	# It needs the backend, which may still be loading UCI: respawn it
+	# without a retry limit.
+	procd_open_instance restconf
+	procd_set_param command /usr/sbin/clixon_restconf -f "$CONFIGFILE" -l s
+	procd_set_param file "$CONFIGFILE"
+	procd_set_param respawn 3600 5 0
+	procd_close_instance
+}
